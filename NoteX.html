@@ -1,0 +1,2292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteX</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<style>
+* { box-sizing: border-box; font-family: sans-serif; }
+body { background-color: #fdfae6; margin: 0; padding: 0; }.app-bar { background-color: #8d7558; color: white; padding: 10px 15px; display: flex; align-items: center; justify-content: space-between; position: relative; }
+    
+    /* Selection Mode Bar (Contextual Toolbar) */
+    #selection-bar { 
+        display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+        background-color: #6d5a44; color: white; padding: 0 15px; align-items: center; justify-content: space-between; z-index: 10;
+    }
+
+    #search-input { 
+        flex: 0.92; 
+        background: rgba(255, 255, 255, 0.2); 
+        border: none; 
+        border-radius: 4px; 
+        padding: 8px 12px; 
+        color: white; 
+        outline: none;
+        margin-right: 8px;
+    }
+    #search-input::placeholder { color: rgba(255, 255, 255, 0.6); }
+
+    .app-bar-actions { display: flex; align-items: center; gap: 18px; } 
+
+    #edit-page, #category-page, #trash-page, #backup-page, #settings-page, #backup-settings-page, #help-page, #privacy-page { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fdfae6; z-index: 1000; overflow-y: auto; }
+    
+    .note-card { 
+        background: linear-gradient(to bottom, #f7e8c3, #e2d1a4); 
+        border: 1px solid #c5b58a; 
+        border-radius: 8px; 
+        padding: 12px; 
+        margin: 10px; 
+        cursor: pointer; 
+        user-select: none; 
+        -webkit-user-select: none; 
+        transition: transform 0.1s, box-shadow 0.1s;
+        display: flex;
+        align-items: center;
+    }
+
+    /* Highlight border for selected notes */
+    .note-card.selected {
+        border: 2px solid #8d7558;
+        box-shadow: 0 0 10px rgba(141, 117, 88, 0.5);
+        background: #fff4d1;
+    }
+
+    /* Checkbox styling */
+    .selection-checkbox {
+        margin-right: 15px;
+        font-size: 22px;
+        color: #8d7558;
+    }
+    
+    .menu-dropdown { position: absolute; top: 50px; right: 10px; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.2); border-radius: 5px; display: none; flex-direction: column; width: 180px; z-index: 2000; }
+    .menu-item { padding: 12px 15px; border-bottom: 1px solid #eee; color: #333; cursor: pointer; }
+    
+    .editor-container { padding: 15px; }
+    input.title-input { width: 100%; border: none; background: transparent; font-size: 20px; font-weight: bold; border-bottom: 1px solid #8d7558; outline: none; color: #333; }
+    textarea.content-input { width: 100%; height: 75vh; border: none; background: transparent; font-size: 16px; margin-top: 15px; outline: none; resize: none; color: #555; }
+    .fab { position: fixed; bottom: 25px; right: 25px; background: #6d5a44; color: white; width: 55px; height: 55px; border-radius: 50%; border: none; font-size: 24px; box-shadow: 0 4px 8px rgba(0,0,0,0.3); }
+
+    #sort-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); z-index: 3000; justify-content: center; align-items: center; }
+    .sort-dialog { background: white; width: 85%; max-width: 320px; border-radius: 4px; padding: 20px; color: #333; }
+    .sort-dialog h3 { margin-top: 0; margin-bottom: 20px; font-weight: 500; }
+    .sort-option { display: flex; align-items: center; margin: 18px 0; cursor: pointer; font-size: 15px; }
+    .sort-option input { margin-right: 15px; accent-color: #8d7558; width: 18px; height: 18px; }
+    .dialog-btns { display: flex; justify-content: flex-end; gap: 25px; margin-top: 25px; color: #8d7558; font-weight: bold; cursor: pointer; font-size: 14px; }
+
+    /* Sidebar Drawer CSS */
+    #side-drawer {
+        position: fixed; top: 0; left: -285px; width: 280px; height: 100%;
+        background-color: #fdfae6; z-index: 5000; transition: 0.3s ease;
+        box-shadow: 5px 0 15px rgba(0,0,0,0.15); display: flex; flex-direction: column;
+    }
+    #side-drawer.open { left: 0; }
+    #drawer-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.5); display: none; z-index: 4500;
+    }
+    .drawer-header { background-color: #8d7558; color: white; padding: 35px 20px; font-size: 20px; font-weight: bold; }
+    .drawer-content { padding: 10px 0; overflow-y: auto; flex: 1; }
+    
+    .drawer-item { padding: 15px 20px; font-size: 15px; color: #444; cursor: pointer; display: flex; align-items: center; gap: 25px; }
+    .drawer-item i { width: 20px; color: #6d5a44; font-size: 18px; text-align: center; }
+    .drawer-item:active { background-color: #e2d1a4; }
+    .drawer-item.active { background-color: #f0e9c8; font-weight: bold; color: #8d7558; }
+
+    .drawer-section-header { padding: 20px 20px 8px 20px; font-size: 13px; color: #8d7558; font-weight: bold; text-transform: uppercase; }
+    .drawer-divider { height: 1px; background-color: #e0d9b4; margin: 8px 0; }
+
+    /* Category Screen Specifics */
+    .cat-input-wrapper { display: flex; padding: 10px; background: #fffde7; border-bottom: 1px solid #ddd; align-items: center; }
+    .cat-input-wrapper input { flex: 1; border: none; background: transparent; outline: none; font-size: 16px; }
+    .cat-add-btn { background: #fdfae6; border: 1px solid #ccc; padding: 8px 15px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 12px; }
+    .cat-list-item { padding: 15px; border-bottom: 1px solid #eee; font-size: 16px; color: #333; }
+
+    /* Trash Buttons Logic Style */
+    .trash-action-btn { 
+        background: #8d7558; 
+        color: white; 
+        border: none; 
+        padding: 6px 12px; 
+        border-radius: 4px; 
+        font-size: 12px; 
+        font-weight: bold; 
+        cursor: pointer;
+        margin-left: 8px;
+    }
+    .trash-action-btn.delete { background: #6d5a44; }
+
+    /* --- NEW SCREENS CSS --- */
+    .backup-container, .settings-container { padding: 8px; }
+    .backup-section { border: 1px solid #e0d9b4; border-radius: 5px; padding: 12px; margin-bottom: 12px; }
+    .backup-section-title { text-align: center; font-weight: bold; font-size: 14px; margin-bottom: 10px; color: #000; }
+    .backup-desc { font-size: 13px; color: #333; margin-bottom: 15px; line-height: 1.3; }
+    .backup-btn { 
+        width: 100%; background: #fffde7; border: 1px solid #c5b58a; border-radius: 4px; 
+        padding: 12px; margin-bottom: 8px; font-size: 13px; font-weight: bold; color: #000; 
+        cursor: pointer; text-align: center; text-transform: uppercase;
+    }
+    .backup-btn:active { background: #f5f0d0; }
+
+    .settings-item { padding: 15px 12px; display: flex; flex-direction: column; cursor: pointer; }
+    .settings-item:active { background: #f0e9c8; }
+    .settings-label { font-size: 15px; color: #000; }
+    .settings-subtext { font-size: 12px; color: #777; margin-top: 2px; }
+    .settings-row { display: flex; justify-content: space-between; align-items: center; padding-right: 10px; }
+    
+    /* Toggle Switch Styling */
+    .switch { position: relative; display: inline-block; width: 42px; height: 22px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .3s; border-radius: 34px; }
+    .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+    input:checked + .slider { background-color: #8d7558; }
+    input:checked + .slider:before { transform: translateX(20px); }
+    input:disabled + .slider { background-color: #eee; cursor: default; }
+
+    /* --- THEME MODAL & THEME CLASSES --- */
+    #theme-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 7000; justify-content: center; align-items: center; }
+    .theme-dialog { background: white; width: 85%; max-width: 320px; border-radius: 4px; padding: 20px; box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+    .theme-dialog h3 { margin: 0 0 15px 0; font-weight: 500; color: #333; }
+    .theme-radio-item { display: flex; align-items: center; margin: 20px 0; cursor: pointer; font-size: 16px; color: #333; }
+    .theme-radio-item input { margin-right: 20px; width: 20px; height: 20px; accent-color: #8d7558; }
+
+    /* Dark Theme Overrides */
+    body.theme-dark, body.theme-dark #home-page, body.theme-dark #settings-page, body.theme-dark #edit-page, body.theme-dark #category-page, body.theme-dark #trash-page, body.theme-dark #backup-page, body.theme-dark #side-drawer { background-color: #121212 !important; color: #e0e0e0 !important; }
+    body.theme-dark .app-bar, body.theme-dark .drawer-header { background-color: #2c2c2c !important; color: white !important; }
+    body.theme-dark .note-card { background: #1e1e1e !important; border-color: #333 !important; color: #e0e0e0 !important; }
+    body.theme-dark input, body.theme-dark textarea { color: white !important; border-bottom-color: #444 !important; }
+    body.theme-dark .drawer-item, body.theme-dark .settings-label, body.theme-dark .cat-list-item { color: #bbb !important; }
+
+    /* White Theme Overrides */
+    body.theme-white, body.theme-white #home-page, body.theme-white #settings-page, body.theme-white #edit-page, body.theme-white #category-page, body.theme-white #trash-page, body.theme-white #backup-page, body.theme-white #side-drawer { background-color: #ffffff !important; color: #000 !important; }
+    body.theme-white .app-bar, body.theme-white .drawer-header { background-color: #f5f5f5 !important; color: #333 !important; border-bottom: 1px solid #eee; }
+    body.theme-white .note-card { background: #fafafa !important; border-color: #ddd !important; }
+
+    /* Light Theme Overrides */
+    body.theme-light, body.theme-light #home-page, body.theme-light #settings-page, body.theme-light #edit-page, body.theme-light #category-page, body.theme-light #trash-page, body.theme-light #backup-page, body.theme-light #side-drawer { background-color: #f5f5f5 !important; color: #333 !important; }
+    body.theme-light .app-bar, body.theme-light .drawer-header { background-color: #e0e0e0 !important; color: #222 !important; }
+    body.theme-light .note-card { background: #ffffff !important; border-color: #ccc !important; }
+
+    /* Solarized Dark Theme Overrides */
+    body.theme-solarized-dark, body.theme-solarized-dark #home-page, body.theme-solarized-dark #settings-page, body.theme-solarized-dark #edit-page, body.theme-solarized-dark #category-page, body.theme-solarized-dark #trash-page, body.theme-solarized-dark #backup-page, body.theme-solarized-dark #side-drawer { background-color: #002b36 !important; color: #839496 !important; }
+    body.theme-solarized-dark .app-bar, body.theme-solarized-dark .drawer-header { background-color: #073642 !important; color: #93a1a1 !important; }
+    body.theme-solarized-dark .note-card { background: #073642 !important; border-color: #586e75 !important; color: #93a1a1 !important; }
+    body.theme-solarized-dark input, body.theme-solarized-dark textarea { color: #93a1a1 !important; }
+    body.theme-solarized-dark .drawer-item, body.theme-solarized-dark .settings-label { color: #839496 !important; }
+
+    /* PASSWORD SETTINGS ADDITIONAL STYLES */
+    .password-modal-input {
+        width: 100%;
+        border: none;
+        border-bottom: 1px solid #ccc;
+        background: transparent;
+        padding: 8px 0;
+        margin-top: 5px;
+        outline: none;
+        font-size: 16px;
+    }
+    .password-modal-input:focus {
+        border-bottom-color: #8d7558;
+    }
+    .password-modal-label {
+        font-size: 12px;
+        color: #888;
+        margin-top: 15px;
+        display: block;
+    }
+    .password-modal-text {
+        font-size: 14px;
+        color: #666;
+        line-height: 1.4;
+        margin-bottom: 20px;
+    }
+    .disabled-item {
+        opacity: 0.4;
+        pointer-events: none;
+    }
+
+    /* CUSTOM CONFIRM DIALOG STYLES */
+    #custom-confirm-overlay {
+        display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.5); z-index: 10000; justify-content: center; align-items: center;
+    }
+    .confirm-dialog {
+        background: white; width: 85%; max-width: 320px; border-radius: 4px; padding: 20px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.3); color: #333;
+    }
+    .confirm-dialog p { margin-top: 0; margin-bottom: 25px; line-height: 1.5; font-size: 16px; }
+
+    /* ============== ADDED ANIMATIONS ============== */
+    #side-drawer {
+        transition: left 0.35s cubic-bezier(0.32, 0.72, 0, 1) !important;
+    }
+    #drawer-overlay {
+        transition: opacity 0.3s ease !important;
+    }
+
+    #edit-page, #category-page, #trash-page, #backup-page, #settings-page,
+    #note-list-settings-page, #note-editing-settings-page, #password-settings-page,
+    #turn-off-ads-page, #theme-overlay, #sort-overlay, #custom-confirm-overlay,
+    #password-modal-overlay, #unlock-time-overlay, #cursor-pos-overlay, #help-page, #privacy-page, #rate-overlay {
+        transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1) !important;
+    }
+
+    .note-card {
+        animation: noteSlideIn 0.4s ease forwards !important;
+    }
+    @keyframes noteSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .fab {
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease !important;
+    }
+    .fab:active {
+        transform: scale(0.9) !important;
+    }
+
+    .menu-dropdown {
+        transition: opacity 0.25s ease, transform 0.25s ease !important;
+        transform-origin: top right;
+    }
+    .menu-dropdown.show {
+        opacity: 1 !important;
+        transform: scale(1) !important;
+    }
+
+    .dialog-btns span {
+        transition: color 0.2s ease, transform 0.15s ease !important;
+    }
+    .dialog-btns span:active {
+        transform: scale(0.95) !important;
+    }
+
+    .settings-item, .backup-btn, .trash-action-btn, .cat-add-btn {
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    .settings-item:active, .backup-btn:active, .trash-action-btn:active, .cat-add-btn:active {
+        transform: scale(0.97) !important;
+    }
+
+    #notes-list .note-card {
+        transition: all 0.2s ease !important;
+    }
+
+    /* HELP PAGE STYLES */
+    .faq-container {
+        padding: 15px;
+    }
+    .faq-sticky-header {
+        position: sticky;
+        top: 0;
+        background: #fdfae6;
+        z-index: 10;
+        padding: 15px;
+        border-bottom: 1px solid #e0d9b4;
+    }
+    .faq-question {
+        background: #fffde7;
+        border: 1px solid #c5b58a;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 10px;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: all 0.2s ease;
+    }
+    .faq-question:hover {
+        background: #f5f0d0;
+    }
+    .faq-answer {
+        display: none;
+        background: white;
+        border: 1px solid #e0d9b4;
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+        padding: 15px;
+        margin-top: -1px;
+        line-height: 1.5;
+        color: #444;
+    }
+    .faq-question.active .faq-answer {
+        display: block;
+    }
+    .faq-icon {
+        font-size: 18px;
+        color: #8d7558;
+        transition: transform 0.3s ease;
+    }
+    .faq-question.active .faq-icon {
+        transform: rotate(45deg);
+    }
+
+    /* PRIVACY PAGE STYLES */
+    .privacy-card-container {
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        height: calc(100vh - 60px);
+        overflow: hidden;
+    }
+    .policy-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        padding: 25px;
+        width: 100%;
+        max-width: 600px;
+        max-height: 100%;
+        overflow-y: auto;
+        color: #333;
+        line-height: 1.6;
+        -webkit-overflow-scrolling: touch;
+    }
+    .policy-card h2 { color: #8d7558; margin-top: 0; margin-bottom: 15px; font-size: 22px; border-bottom: 2px solid #f0e9c8; padding-bottom: 10px; }
+    .policy-card h3 { color: #6d5a44; font-size: 18px; margin-top: 20px; margin-bottom: 10px; }
+    .policy-card p, .policy-card li { font-size: 14px; margin-bottom: 10px; }
+    .policy-card ul { padding-left: 20px; margin-bottom: 15px; }
+
+    /* RATING OVERLAY STYLES */
+    #rate-overlay {
+        display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0,0,0,0.5); z-index: 9000; justify-content: center; align-items: center;
+        opacity: 0; transition: opacity 0.3s ease;
+    }
+    #rate-overlay.show { display: flex; opacity: 1; }
+    
+    .rate-stars {
+        display: flex; gap: 12px; font-size: 32px; color: #ccc; margin: 25px 0;
+        cursor: pointer; justify-content: center;
+    }
+    .rate-stars i { transition: color 0.2s ease, transform 0.2s ease; }
+    .rate-stars i.active { color: #f1c40f; }
+    
+    @keyframes starZoom {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.3); }
+        100% { transform: scale(1); }
+    }
+    .star-animate { animation: starZoom 0.3s ease; }
+</style></head>
+<body onclick="hideAllOverlays()"><div id="drawer-overlay" onclick="toggleDrawer(event)"></div>
+<div id="side-drawer">
+    <div class="drawer-header">NoteX</div>
+    <div class="drawer-content">
+        <div class="drawer-item active" id="menu-notes" onclick="openHome()"><i class="fa fa-sticky-note"></i> Notes</div>
+        
+        <div class="drawer-section-header">Categories</div>
+        <div class="drawer-item" onclick="openCategories()"><i class="fa fa-tags"></i> Edit categories</div>
+        
+        <div class="drawer-divider"></div>
+
+        <div class="drawer-item" onclick="openTrash()"><i class="fa fa-trash"></i> Trash</div>
+        
+        <div class="drawer-divider"></div>
+
+        <div class="drawer-item" onclick="openBackup()"><i class="fa fa-sync-alt"></i> Backup</div>
+        <div class="drawer-item" onclick="openSettings()"><i class="fa fa-cog"></i> Settings</div>
+        
+        <div class="drawer-divider"></div>
+
+        <div class="drawer-item" id="turn-off-ads-drawer"><i class="fa fa-ban"></i> Turn off ads</div>
+        <div class="drawer-item" onclick="openRateModal()"><i class="fa fa-star"></i> Rate the app</div>
+        <div class="drawer-item" onclick="openHelp()"><i class="fa fa-question-circle"></i> Help</div>
+        <div class="drawer-item" onclick="openPrivacy()"><i class="fa fa-shield-alt"></i> Privacy policy</div>
+        <div class="drawer-item" onclick="contactSupport()"><i class="fa fa-envelope"></i> Support contact</div>
+    </div>
+    <div style="padding: 16px 20px 20px; text-align: center; font-size: 12px; color: #8d7558; opacity: 0.6; margin-top: auto; border-top: 1px solid #e0d9b4;">Apps Development of Bangladesh 🇧🇩</div>
+</div>
+
+<div id="custom-confirm-overlay">
+    <div class="confirm-dialog">
+        <p id="confirm-message">Are you sure?</p>
+        <div class="dialog-btns">
+            <span onclick="closeConfirm(false)">CANCEL</span>
+            <span onclick="closeConfirm(true)">OK</span>
+        </div>
+    </div>
+</div>
+
+<div id="rate-overlay" onclick="closeRateModal()">
+    <div class="confirm-dialog" onclick="event.stopPropagation()" style="position: relative;">
+        <i class="fa fa-times" onclick="closeRateModal()" style="position: absolute; top: 15px; right: 15px; color: #999; cursor: pointer; font-size: 18px;"></i>
+        <h3 style="margin-top: 0; color: #333;">Rate this app</h3>
+        <div class="rate-stars" id="star-rating-container">
+            <i class="fa fa-star" onclick="submitRating(1)"></i>
+            <i class="fa fa-star" onclick="submitRating(2)"></i>
+            <i class="fa fa-star" onclick="submitRating(3)"></i>
+            <i class="fa fa-star" onclick="submitRating(4)"></i>
+            <i class="fa fa-star" onclick="submitRating(5)"></i>
+        </div>
+    </div>
+</div>
+
+<div id="home-page">
+    <div style="padding: 15px 15px 5px 15px; font-weight: bold; font-size: 18px; display: flex; align-items: center;">
+        <i class="fa fa-bars" onclick="toggleDrawer(event)" style="margin-right: 18px; cursor: pointer; color: #8d7558;"></i>
+        NoteX
+    </div>
+    <div class="app-bar">
+        <div id="selection-bar">
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <i id="select-all-icon" class="fa fa-square" onclick="toggleSelectAll(event)" style="cursor: pointer; font-size: 20px;"></i>
+                <i class="fa fa-times" onclick="exitSelectionMode()" style="cursor: pointer;"></i>
+                <span id="selection-count">Select items</span>
+            </div>
+            <div style="display: flex; gap: 20px;">
+                <i class="fa fa-download" onclick="exportSelected()" title="Export"></i>
+                <i class="fa fa-trash" onclick="deleteSelected()" title="Delete"></i>
+            </div>
+        </div>
+
+        <input type="text" id="search-input" placeholder="Search notes..." oninput="renderNotes()" onclick="event.stopPropagation()">
+        <div class="app-bar-actions">
+            <i class="fa fa-search"></i>
+            <i id="selection-toggle-btn" class="fa fa-square-check" onclick="toggleSelectionMode()" style="cursor: pointer; font-size: 19px;"></i>
+            <span onclick="openSortModal(event)" style="cursor: pointer; font-weight: bold; font-size: 14px;">SORT</span>
+            <i class="fa fa-ellipsis-v" onclick="toggleHomeMenu(event)"></i>
+        </div>
+
+        <div class="menu-dropdown" id="home-menu" onclick="event.stopPropagation()">
+            <div class="menu-item" onclick="selectAllNotes()">Select all notes</div>
+        </div>
+    </div>
+
+    <div id="notes-list"></div>
+    <button class="fab" onclick="openEditor()"><i class="fa fa-plus"></i></button>
+</div>
+
+<div id="backup-page">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="openHome()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Backup</span>
+        </div>
+    </div>
+    <div class="backup-container">
+        <div class="backup-btn" onclick="alert('Instructions: Backup your notes to Google Drive or a local file to prevent data loss.')" style="margin-bottom: 12px;">SHOW INSTRUCTIONS</div>
+        
+        <div class="backup-section">
+            <div class="backup-section-title">ONLINE BACKUP</div>
+            <div class="backup-desc">Notes are safely stored online in Google Drive™ in a dedicated app data folder, ensuring private access only for the app.<br>To be added: making automatic backup copies, synchronization.</div>
+            <div class="backup-btn" onclick="grantDriveAccess()">GRANT ACCESS</div>
+            <div class="backup-btn" onclick="backupToCloud()">BACKUP NOTES</div>
+            <div class="backup-btn" onclick="restoreFromCloud()">RESTORE NOTES</div>
+        </div>
+
+        <div class="backup-section">
+            <div class="backup-section-title">BACKUP COPY FILE</div>
+            <div class="backup-desc">A backup copy is a file containing copy of each note (except deleted notes in the "Trash" folder). It can be used to make copy of notes outside the device, or to transfer notes to another device.</div>
+            <div class="backup-btn" onclick="saveBackupToFile()">SAVE BACKUP TO A FILE</div>
+            <div class="backup-btn" onclick="loadNotesFromFile()">LOAD NOTES FROM A BACKUP FILE</div>
+            <input type="file" id="file-input" style="display: none;" onchange="handleFileSelect(event)">
+        </div>
+    </div>
+</div>
+
+<div id="backup-settings-page">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="openSettings()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Backup</span>
+        </div>
+    </div>
+    <div class="backup-container" style="padding-top: 20px;">
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Use the device's system backup</span>
+                    <div class="settings-subtext">The device can save notes in its backup copy.</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="system-backup-toggle-settings" onchange="toggleSystemBackup(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        
+        <div class="backup-btn" onclick="deleteCloudBackupData()" style="margin-top: 20px; background: #ffebee; color: #c62828; border-color: #ffcdd2;">DELETE CLOUD BACKUP DATA</div>
+        
+        <div class="spinner"></div>
+    </div>
+</div>
+
+<div id="settings-page">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="openHome()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Settings</span>
+        </div>
+    </div>
+    <div class="settings-container">
+        <div class="settings-item" onclick="openThemeModal()">
+            <span class="settings-label">Theme</span>
+            <span class="settings-subtext">Changes color theme of visible elements</span>
+        </div>
+        <div class="settings-item" id="password-settings-trigger">
+            <span class="settings-label">Password settings</span>
+        </div>
+        <div class="settings-item" onclick="openNoteListSettings()">
+            <span class="settings-label">Note list</span>
+        </div>
+        <div class="settings-item" onclick="openNoteEditingSettings()">
+            <span class="settings-label">Note editing</span>
+        </div>
+        
+        <div class="settings-item" onclick="openBackupSettingsFromSettings()">
+            <span class="settings-label">Backup</span>
+        </div>
+
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Move deleted notes to 'Trash'</span>
+                    <div class="settings-subtext">Deleted notes will be stored in the 'Trash' folder</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="setting-trash" checked onchange="updateSetting('move_to_trash', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Attach diagnostic info</span>
+                    <div class="settings-subtext">Diagnostic info will be attached to e-mail messages</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="setting-diag" onchange="updateSetting('attach_diag', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label" id="label-hide-title" style="color: #999;">Hide note titles in diagnostic log</span>
+                    <div class="settings-subtext" id="sub-hide-title" style="color: #bbb;">Hides note titles in diagnostic info before sending it to the technical support</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="setting-hide-title" disabled onchange="updateSetting('hide_titles', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-item" style="margin-top: 10px;" onclick="openPrivacy()">
+            <span class="settings-label">Privacy settings</span>
+        </div>
+    </div>
+</div>
+
+<div id="help-page">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="openHome()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Help</span>
+        </div>
+    </div>
+    <div class="faq-sticky-header">
+        <div onclick="contactSupport()" style="background: #4caf50; color: white; padding: 15px; border-radius: 8px; text-align: center; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            Got another question? 👉 Contact technical support 📨
+        </div>
+    </div>
+    <div class="faq-container" id="faq-list">
+        <!-- Questions populated by JS -->
+    </div>
+</div>
+
+<div id="privacy-page">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="openHome()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Privacy Policy</span>
+        </div>
+    </div>
+    <div class="privacy-card-container">
+        <div class="policy-card">
+            <h2>Privacy Policy</h2>
+            <p><strong>Effective Date: 03 May 2026</strong></p>
+            <p>This Privacy Policy describes how NoteX ("we", "our", or "us") handles user information.</p>
+            
+            <h3>1. Introduction</h3>
+            <p>We respect your privacy and are committed to protecting your personal data. This app is designed to store your notes securely on your own device without unnecessary data collection.</p>
+            
+            <h3>2. Information We Do NOT Collect</h3>
+            <p>We do NOT collect, store, or share any personal information such as:</p>
+            <ul>
+                <li>Name</li>
+                <li>Email address</li>
+                <li>Phone number</li>
+                <li>Location data</li>
+            </ul>
+            
+            <h3>3. Notes & Local Storage</h3>
+            <p>All notes created in the app are stored locally on your device. We do not upload, access, or store your notes on any external servers.</p>
+            
+            <h3>4. Backup & Restore</h3>
+            <p>The app may allow you to create backup files. These backups are stored on your device storage. You are fully responsible for managing and protecting your backup files.</p>
+            
+            <h3>5. Data Loss Responsibility</h3>
+            <p>We are not responsible for any data loss caused by:</p>
+            <ul>
+                <li>App uninstall</li>
+                <li>Device reset</li>
+                <li>File deletion</li>
+                <li>Device damage</li>
+            </ul>
+            <p>Users are encouraged to regularly create backups.</p>
+            
+            <h3>6. Advertisements</h3>
+            <p>This app may display ads using third-party services such as Google AdMob. These services may collect anonymous data such as:</p>
+            <ul>
+                <li>Device information</li>
+                <li>Advertising ID</li>
+                <li>App usage statistics</li>
+            </ul>
+            
+            <h3>7. Permissions</h3>
+            <p>The app only requests necessary permissions required for:</p>
+            <ul>
+                <li>Saving notes</li>
+                <li>Creating backups</li>
+                <li>Accessing storage</li>
+            </ul>
+            
+            <h3>8. Third-party Services</h3>
+            <p>We may use trusted third-party services for ads or analytics. These services have their own privacy policies.</p>
+            
+            <h3>9. Children's Privacy</h3>
+            <p>This app does not knowingly collect data from children under 13.</p>
+            
+            <h3>10. Security</h3>
+            <p>All data is stored locally on your device. You are responsible for device security.</p>
+            
+            <h3>11. Changes to This Policy</h3>
+            <p>We may update this Privacy Policy from time to time.</p>
+            
+            <h3>12. Contact Us</h3>
+            <p>📧 developmentapps49@gmail.com</p>
+            
+            <p style="margin-top: 30px; font-style: italic; text-align: center; border-top: 1px solid #eee; padding-top: 15px;">By using this app, you agree to this Privacy Policy.</p>
+        </div>
+    </div>
+</div>
+
+<div id="note-list-settings-page" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fdfae6; z-index: 1005; overflow-y: auto;">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="closeNoteListSettings()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Note list</span>
+        </div>
+    </div>
+    <div class="settings-container">
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Open the last chosen category</span>
+                    <div class="settings-subtext">Opens the last chosen category on app start</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-open-last-cat" onchange="saveAppSetting('openLastCat', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Show note categories</span>
+                    <div class="settings-subtext">Shows categories for each note on the list</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-show-cat" onchange="saveAppSetting('showNoteCategories', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Show checklist create button</span>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-checklist-btn" onchange="saveAppSetting('showChecklistBtn', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="note-editing-settings-page" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fdfae6; z-index: 1005; overflow-y: auto;">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="closeNoteEditingSettings()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Note editing</span>
+        </div>
+    </div>
+    <div class="settings-container">
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Show note keyboard</span>
+                    <div class="settings-subtext">Show keyboard after entering the note screen</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-show-kbd" onchange="saveAppSetting('showNoteKeyboard', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item" onclick="openCursorPosModal()">
+            <span class="settings-label">Cursor position in a note</span>
+            <span class="settings-subtext">Cursor position after opening a note with keyboard visible</span>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Show text formatting toolbar</span>
+                    <div class="settings-subtext">Shows a bar with text formatting tools (e.g. setting bold font)</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-toolbar" onchange="saveAppSetting('showToolbar', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item" onclick="changeFontSize()">
+            <span class="settings-label">Default note text font size</span>
+            <span class="settings-subtext" id="font-size-display">18</span>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Switch "Save" and "Undo" buttons</span>
+                    <div class="settings-subtext">Switches the "Save" and "Undo" buttons placement</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-switch-btns" onchange="saveAppSetting('switchButtons', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Save notes automatically</span>
+                    <div class="settings-subtext">Changes in notes are saved automatically. Disabling it may cause losing unsaved parts of notes</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-save-auto" onchange="saveAppSetting('saveAuto', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label" style="opacity:0.5">Confirm dropping unsaved changes</span>
+                    <div class="settings-subtext" style="opacity:0.5">Asks for confirmation before closing a note with unsaved changes.</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-confirm-drop" disabled onchange="saveAppSetting('confirmDrop', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Open notes in read mode</span>
+                    <div class="settings-subtext">Open notes in read mode by default</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-read-mode" onchange="saveAppSetting('readMode', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Keep screen on</span>
+                    <div class="settings-subtext">Keeps the screen from turning off after opening a note</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-screen-on" onchange="saveAppSetting('screenOn', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Disable text autocomplete</span>
+                    <div class="settings-subtext">Disables phone keyboard's autocomplete feature. May cause side effects, for example disabling starting sentences with a capital letter. Recommended solution is to disable autocompletion directly in the phone keyboard's settings.</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-disable-auto" onchange="saveAppSetting('disableAutocomplete', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Lined background</span>
+                    <div class="settings-subtext">Puts lines on the background page of the note</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-lined-bg" onchange="saveAppSetting('linedBackground', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Line numbers</span>
+                    <div class="settings-subtext">Displays the line number next to a line</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-line-nums" onchange="saveAppSetting('lineNumbers', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Clickable links</span>
+                    <div class="settings-subtext">Clicking a link in a note will open it in an external app</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-links" onchange="saveAppSetting('clickableLinks', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Move checked items to bottom</span>
+                    <div class="settings-subtext">Checked items automatically move to the bottom of the checklist</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="st-move-checked" onchange="saveAppSetting('moveCheckedToBottom', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="password-settings-page" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fdfae6; z-index: 1000; overflow-y: auto;">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" onclick="closePasswordSettings()"></i>
+            <span style="font-size: 18px; font-weight: bold;">Password settings</span>
+        </div>
+    </div>
+    <div class="settings-container">
+        <div class="settings-item" onclick="openSetPasswordModal()">
+            <span class="settings-label">Set password</span>
+            <span class="settings-subtext">Sets password needed to unlock the app</span>
+        </div>
+        <div class="settings-item" id="btn-remove-password" onclick="removePassword()">
+            <span class="settings-label">Remove password</span>
+            <span class="settings-subtext">App will no longer require password to unlock</span>
+        </div>
+        <div class="settings-item" id="btn-unlock-time" onclick="openUnlockTimeModal()">
+            <span class="settings-label">Unlock time</span>
+            <span class="settings-subtext">Currently: 5 minutes. During this time the app won't ask for the password after unlocking the app</span>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Show lock app button</span>
+                    <div class="settings-subtext">Shows the button for immediate app lock</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="setting-lock-btn" onchange="updatePasswordSetting('show_lock_btn', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+        <div class="settings-item">
+            <div class="settings-row">
+                <div>
+                    <span class="settings-label">Use biometrics to unlock the app</span>
+                    <div class="settings-subtext">Use biometrics check (e.g fingerprint, face detection), if available</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="setting-biometrics" onchange="updatePasswordSetting('use_biometrics', this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="password-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 8000; justify-content: center; align-items: center;">
+    <div class="sort-dialog" style="max-width: 350px; width: 90%;" onclick="event.stopPropagation()">
+        <div class="password-modal-text">Enter new password two times. Leave empty to delete the current password.</div>
+        <div>
+            <input type="password" id="input-new-password" class="password-modal-input" placeholder="New password">
+        </div>
+        <div>
+            <input type="password" id="input-repeat-password" class="password-modal-input" placeholder="Repeat new password">
+        </div>
+        <span class="password-modal-label">Password recovery email address</span>
+        <div>
+            <input type="email" id="input-recovery-email" class="password-modal-input" placeholder="Enter email address">
+        </div>
+        <div class="dialog-btns">
+            <span onclick="closeSetPasswordModal()">CANCEL</span>
+            <span onclick="savePasswordSettings()">OK</span>
+        </div>
+    </div>
+</div>
+
+<div id="unlock-time-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 8001; justify-content: center; align-items: center;">
+    <div class="sort-dialog" onclick="event.stopPropagation()">
+        <h3>Unlock time</h3>
+        <label class="sort-option"><input type="radio" name="unlockTimeOpt" value="Immediately"> Immediately</label>
+        <label class="sort-option"><input type="radio" name="unlockTimeOpt" value="30 seconds"> 30 seconds</label>
+        <label class="sort-option"><input type="radio" name="unlockTimeOpt" value="1 minute"> 1 minute</label>
+        <label class="sort-option"><input type="radio" name="unlockTimeOpt" value="2 minutes"> 2 minutes</label>
+        <label class="sort-option"><input type="radio" name="unlockTimeOpt" value="5 minutes"> 5 minutes</label>
+        <div class="dialog-btns">
+            <span onclick="closeUnlockTimeModal()">CANCEL</span>
+            <span onclick="saveUnlockTime()">OK</span>
+        </div>
+    </div>
+</div>
+
+<div id="cursor-pos-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 8001; justify-content: center; align-items: center;">
+    <div class="sort-dialog" onclick="event.stopPropagation()">
+        <h3>Cursor position in a note</h3>
+        <label class="sort-option"><input type="radio" name="cursorPosOpt" value="Start of note"> Start of note</label>
+        <label class="sort-option"><input type="radio" name="cursorPosOpt" value="End of note"> End of note</label>
+        <label class="sort-option"><input type="radio" name="cursorPosOpt" value="Last position"> Last position</label>
+        <div class="dialog-btns">
+            <span onclick="closeCursorPosModal()">CANCEL</span>
+            <span onclick="saveCursorPos()">OK</span>
+        </div>
+    </div>
+</div>
+
+<div id="theme-overlay" onclick="closeThemeModal()">
+    <div class="theme-dialog" onclick="event.stopPropagation()">
+        <h3>Theme</h3>
+        <label class="theme-radio-item">
+            <input type="radio" name="themeChoice" value="light" onchange="setTheme(this.value)"> Light
+        </label>
+        <label class="theme-radio-item">
+            <input type="radio" name="themeChoice" value="solarized" onchange="setTheme(this.value)"> Solarized
+        </label>
+        <label class="theme-radio-item">
+            <input type="radio" name="themeChoice" value="white" onchange="setTheme(this.value)"> White
+        </label>
+        <label class="theme-radio-item">
+            <input type="radio" name="themeChoice" value="solarized-dark" onchange="setTheme(this.value)"> Solarized dark
+        </label>
+        <label class="theme-radio-item">
+            <input type="radio" name="themeChoice" value="dark" onchange="setTheme(this.value)"> Dark
+        </label>
+        <label class="theme-radio-item">
+            <input type="radio" name="themeChoice" value="system" onchange="setTheme(this.value)"> System setting
+        </label>
+        <div class="dialog-btns">
+            <span onclick="closeThemeModal()">CANCEL</span>
+        </div>
+    </div>
+</div>
+
+<div id="sort-overlay" onclick="closeSortModal()">
+    <div class="sort-dialog" onclick="event.stopPropagation()">
+        <h3>Sort by</h3>
+        <label class="sort-option"><input type="radio" name="sortRule" value="edit-new" checked> edit date: from newest</label>
+        <label class="sort-option"><input type="radio" name="sortRule" value="edit-old"> edit date: from oldest</label>
+        <label class="sort-option"><input type="radio" name="sortRule" value="title-az"> title: A to Z</label>
+        <label class="sort-option"><input type="radio" name="sortRule" value="title-za"> title: Z to A</label>
+        <label class="sort-option"><input type="radio" name="sortRule" value="create-new"> creation date: from newest</label>
+        <label class="sort-option"><input type="radio" name="sortRule" value="create-old"> creation date: from oldest</label>
+        <label class="sort-option"><input type="radio" name="sortRule" value="color"> color: in order as shown on color palette</label>
+        <div class="dialog-btns">
+            <span onclick="closeSortModal()">CANCEL</span>
+            <span onclick="applySort()">SORT</span>
+        </div>
+    </div>
+</div>
+
+<div id="edit-page" onclick="hideAllOverlays()">
+    <div class="app-bar">
+        <i class="fa fa-arrow-left" onclick="closeEditor()"></i>
+        <div>
+            <span onclick="saveAndClose()" style="margin-right: 15px; cursor: pointer; font-weight: bold;">SAVE</span>
+            <i class="fa fa-ellipsis-v" onclick="toggleMenu(event)"></i>
+        </div>
+    </div>
+    <div class="menu-dropdown" id="menu-dropdown" onclick="event.stopPropagation()">
+        <div class="menu-item" onclick="shareNote()"><i class="fa fa-share-alt"></i> Share</div>
+        <div class="menu-item" onclick="deleteNote()"><i class="fa fa-trash"></i> Delete</div>
+        <div class="menu-item" onclick="showInfo()"><i class="fa fa-info-circle"></i> Show info</div>
+    </div>
+    <div class="editor-container">
+        <input type="text" id="note-title" class="title-input" placeholder="Enter title...">
+        <textarea id="note-text" class="content-input" placeholder="Enter text..."></textarea>
+    </div>
+</div>
+
+<div id="category-page">
+    <div class="app-bar" style="background-color: #8d7558;">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <i class="fa fa-bars" onclick="toggleDrawer(event)" style="cursor: pointer;"></i>
+            <span style="font-size: 18px; font-weight: bold;">Categories</span>
+        </div>
+    </div>
+    <div class="cat-input-wrapper">
+        <input type="text" id="new-cat-name" placeholder="New category name">
+        <div class="cat-add-btn" onclick="addCategory()">ADD</div>
+    </div>
+    <div id="category-list"></div>
+</div>
+
+<div id="trash-page">
+    <div class="app-bar" style="background-color: #8d7558;">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <i class="fa fa-bars" onclick="toggleDrawer(event)" style="cursor: pointer;"></i>
+            <span style="font-size: 18px; font-weight: bold;">Trash</span>
+        </div>
+        <i class="fa fa-ellipsis-v"></i>
+    </div>
+    <div id="trash-list"></div>
+</div>
+
+<!-- TURN OFF ADS SCREEN -->
+<div id="turn-off-ads-page" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fdfae6; z-index: 1000; overflow-y: auto;">
+    <div class="app-bar">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <i class="fa fa-arrow-left" id="ads-back-btn" style="cursor: pointer;"></i>
+            <span style="font-size: 18px; font-weight: bold;">Turn off ads</span>
+        </div>
+    </div>
+    <div style="padding: 15px;">
+        <div style="background: #fffde7; border: 1px solid #c5b58a; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
+            Ads can be disabled temporarily by using the button below. It will display a video ad. Watching the ad will hide the ad banner above notes list for 7 day(s), 0 hour(s), and 0 minute(s).
+        </div>
+        
+        <div onclick="watchVideoAd()" style="background: #fffde7; border: 1px solid #c5b58a; border-radius: 8px; padding: 18px 15px; text-align: center; font-weight: bold; cursor: pointer; margin-bottom: 20px;">
+            WATCH A VIDEO AD TO INCREASE THE TIME WITH ADS BLOCKED
+        </div>
+        
+        <div style="text-align: center; margin-top: 30px;">
+            <div id="ads-loading-text" style="font-size: 15px; color: #666; margin-bottom: 8px;">Loading...</div>
+            <div style="height: 6px; background: #e0d9b4; border-radius: 3px; overflow: hidden; width: 80%; margin: 0 auto;">
+                <div id="ads-progress-bar" style="height: 100%; background: linear-gradient(to right, #8d7558, #c5b58a); width: 0%; transition: width 0.3s linear;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- LOAD SAVED DATA ---
+    let notes = JSON.parse(localStorage.getItem('notepad_pro_data')) || [];
+    let trash = JSON.parse(localStorage.getItem('notepad_pro_trash')) || [];
+    let categories = JSON.parse(localStorage.getItem('notepad_pro_cats')) || [];
+    
+    let editingIndex = -1;
+    let selectedIndices = new Set();
+    let isSelectionMode = false;
+
+    // --- TOUCH SCROLL FIX VARIABLES ---
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let isScrolling = false;
+
+    // --- CUSTOM CONFIRM DIALOG LOGIC ---
+    let confirmCallback = null;
+
+    function showCustomConfirm(message, callback) {
+        document.getElementById('confirm-message').innerText = message;
+        document.getElementById('custom-confirm-overlay').style.display = 'flex';
+        confirmCallback = callback;
+    }
+
+    function closeConfirm(result) {
+        document.getElementById('custom-confirm-overlay').style.display = 'none';
+        if (result && confirmCallback) {
+            confirmCallback();
+        }
+        confirmCallback = null;
+    }
+
+    // Save functionality
+    function saveToStorage() {
+        localStorage.setItem('notepad_pro_data', JSON.stringify(notes));
+        localStorage.setItem('notepad_pro_trash', JSON.stringify(trash));
+        localStorage.setItem('notepad_pro_cats', JSON.stringify(categories));
+    }
+
+    // Settings State
+    let settings = {
+        move_to_trash: true,
+        attach_diag: false,
+        hide_titles: false
+    };
+
+    // New Global Application Settings
+    let appSettings = {
+        openLastCat: false,
+        showNoteCategories: true,
+        showChecklistBtn: true,
+        showNoteKeyboard: true,
+        cursorPos: "End of note",
+        showToolbar: true,
+        fontSize: 18,
+        switchButtons: false,
+        saveAuto: true,
+        confirmDrop: false,
+        readMode: false,
+        screenOn: false,
+        disableAutocomplete: false,
+        linedBackground: false,
+        lineNumbers: false,
+        clickableLinks: false,
+        moveCheckedToBottom: true
+    };
+
+    let systemBackupEnabled = localStorage.getItem('systemBackupEnabled') === 'true';
+
+    function loadAppSettings() {
+        const saved = localStorage.getItem('notepad_pro_settings');
+        if (saved) {
+            appSettings = Object.assign(appSettings, JSON.parse(saved));
+        }
+        updateSettingsUI();
+    }
+
+    function saveAppSetting(key, val) {
+        appSettings[key] = val;
+        localStorage.setItem('notepad_pro_settings', JSON.stringify(appSettings));
+    }
+
+    function updateSettingsUI() {
+        document.getElementById('st-open-last-cat').checked = appSettings.openLastCat;
+        document.getElementById('st-show-cat').checked = appSettings.showNoteCategories;
+        document.getElementById('st-checklist-btn').checked = appSettings.showChecklistBtn;
+        document.getElementById('st-show-kbd').checked = appSettings.showNoteKeyboard;
+        document.getElementById('st-toolbar').checked = appSettings.showToolbar;
+        document.getElementById('font-size-display').innerText = appSettings.fontSize;
+        document.getElementById('st-switch-btns').checked = appSettings.switchButtons;
+        document.getElementById('st-save-auto').checked = appSettings.saveAuto;
+        document.getElementById('st-confirm-drop').checked = appSettings.confirmDrop;
+        document.getElementById('st-read-mode').checked = appSettings.readMode;
+        document.getElementById('st-screen-on').checked = appSettings.screenOn;
+        document.getElementById('st-disable-auto').checked = appSettings.disableAutocomplete;
+        document.getElementById('st-lined-bg').checked = appSettings.linedBackground;
+        document.getElementById('st-line-nums').checked = appSettings.lineNumbers;
+        document.getElementById('st-links').checked = appSettings.clickableLinks;
+        document.getElementById('st-move-checked').checked = appSettings.moveCheckedToBottom;
+    }
+
+    // --- NAVIGATION ---
+    function hideAllPages() {
+        const pages = ['home-page','category-page','trash-page','backup-page','settings-page','backup-settings-page','help-page','privacy-page','note-list-settings-page','note-editing-settings-page','password-settings-page','turn-off-ads-page'];
+        pages.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+    }
+
+    function openHome() {
+        hideAllPages();
+        document.getElementById('home-page').style.display = 'block';
+        renderNotes();
+    }
+
+    function openNoteListSettings() {
+        hideAllPages();
+        document.getElementById('note-list-settings-page').style.display = 'block';
+    }
+
+    function closeNoteListSettings() {
+        document.getElementById('note-list-settings-page').style.display = 'none';
+        document.getElementById('settings-page').style.display = 'block';
+    }
+
+    function openNoteEditingSettings() {
+        hideAllPages();
+        document.getElementById('note-editing-settings-page').style.display = 'block';
+    }
+
+    function closeNoteEditingSettings() {
+        document.getElementById('note-editing-settings-page').style.display = 'none';
+        document.getElementById('settings-page').style.display = 'block';
+    }
+
+    function openCursorPosModal() {
+        document.getElementById('cursor-pos-overlay').style.display = 'flex';
+        const radios = document.getElementsByName('cursorPosOpt');
+        radios.forEach(r => {
+            if (r.value === appSettings.cursorPos) r.checked = true;
+        });
+    }
+
+    function closeCursorPosModal() {
+        document.getElementById('cursor-pos-overlay').style.display = 'none';
+    }
+
+    function saveCursorPos() {
+        const selected = document.querySelector('input[name="cursorPosOpt"]:checked');
+        if (selected) {
+            saveAppSetting('cursorPos', selected.value);
+        }
+        closeCursorPosModal();
+    }
+
+    function changeFontSize() {
+        const size = prompt("Enter default font size:", appSettings.fontSize);
+        if (size && !isNaN(size)) {
+            saveAppSetting('fontSize', parseInt(size));
+            document.getElementById('font-size-display').innerText = size;
+        }
+    }
+
+    function openCategories() {
+        hideAllPages();
+        document.getElementById('category-page').style.display = 'block';
+        toggleDrawer();
+        renderCategories();
+    }
+
+    function openTrash() {
+        hideAllPages();
+        document.getElementById('trash-page').style.display = 'block';
+        toggleDrawer();
+        renderTrash();
+    }
+
+    function openBackup() {
+        hideAllPages();
+        document.getElementById('backup-page').style.display = 'block';
+        const drawer = document.getElementById('side-drawer');
+        if(drawer.classList.contains('open')) toggleDrawer();
+    }
+
+    function openBackupSettingsFromSettings() {
+        hideAllPages();
+        document.getElementById('backup-settings-page').style.display = 'block';
+        const toggle = document.getElementById('system-backup-toggle-settings');
+        if (toggle) toggle.checked = systemBackupEnabled;
+    }
+
+    function openSettings() {
+        hideAllPages();
+        document.getElementById('settings-page').style.display = 'block';
+        toggleDrawer();
+        loadSettingsUI();
+    }
+
+    function openHelp() {
+        hideAllPages();
+        document.getElementById('help-page').style.display = 'block';
+        renderFAQ();
+        toggleDrawer();
+    }
+
+    function openPrivacy() {
+        hideAllPages();
+        document.getElementById('privacy-page').style.display = 'block';
+        const drawer = document.getElementById('side-drawer');
+        if(drawer.classList.contains('open')) toggleDrawer();
+    }
+
+    function openRateModal() {
+        window.location.href = "mailto:developmentapps49@gmail.com?subject=App Rating&body=I rate this app ⭐⭐⭐⭐⭐";
+        const drawer = document.getElementById('side-drawer');
+        if(drawer && drawer.classList.contains('open')) toggleDrawer();
+    }
+
+    function closeRateModal() {
+        document.getElementById('rate-overlay').classList.remove('show');
+    }
+
+    function submitRating(rating) {
+        if (navigator.vibrate) navigator.vibrate(20);
+        
+        const stars = document.querySelectorAll('#star-rating-container i');
+        stars.forEach((s, idx) => {
+            if (idx < rating) {
+                s.classList.add('active', 'star-animate');
+            } else {
+                s.classList.remove('active', 'star-animate');
+            }
+        });
+
+        setTimeout(() => {
+            const subject = encodeURIComponent("App Rating");
+            const body = encodeURIComponent(`User gave ${rating} star(s)`);
+            window.location.href = `mailto:developmentapps49@gmail.com?subject=${subject}&body=${body}`;
+            closeRateModal();
+        }, 400);
+    }
+
+    // --- SETTINGS LOGIC ---
+    function loadSettingsUI() {
+        const saved = localStorage.getItem('notepad_settings');
+        if(saved) settings = JSON.parse(saved);
+
+        document.getElementById('setting-trash').checked = settings.move_to_trash;
+        document.getElementById('setting-diag').checked = settings.attach_diag;
+        document.getElementById('setting-hide-title').checked = settings.hide_titles;
+        
+        toggleDiagDep();
+    }
+
+    function updateSetting(key, val) {
+        settings[key] = val;
+        localStorage.setItem('notepad_settings', JSON.stringify(settings));
+        if(key === 'attach_diag') toggleDiagDep();
+    }
+
+    function toggleDiagDep() {
+        const isEnabled = settings.attach_diag;
+        const target = document.getElementById('setting-hide-title');
+        target.disabled = !isEnabled;
+        document.getElementById('label-hide-title').style.color = isEnabled ? '#000' : '#999';
+        document.getElementById('sub-hide-title').style.color = isEnabled ? '#777' : '#bbb';
+    }
+
+    // --- THEME LOGIC ---
+    function openThemeModal() {
+        document.getElementById('theme-overlay').style.display = 'flex';
+        const current = localStorage.getItem('notepad_theme') || 'system';
+        const radios = document.getElementsByName('themeChoice');
+        radios.forEach(r => { if(r.value === current) r.checked = true; });
+    }
+
+    function closeThemeModal() {
+        document.getElementById('theme-overlay').style.display = 'none';
+    }
+
+    function setTheme(theme) {
+        localStorage.setItem('notepad_theme', theme);
+        applyTheme(theme);
+    }
+
+    function applyTheme(theme) {
+        let activeTheme = theme;
+        if (theme === 'system') {
+            activeTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'solarized';
+        }
+        
+        document.body.classList.remove('theme-light', 'theme-solarized', 'theme-white', 'theme-solarized-dark', 'theme-dark');
+        
+        if (activeTheme !== 'solarized') {
+            document.body.classList.add('theme-' + activeTheme);
+        }
+    }
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        if(localStorage.getItem('notepad_theme') === 'system') applyTheme('system');
+    });
+
+    // --- SUPPORT CONTACT ---
+    function contactSupport() {
+        window.location.href = "mailto:developmentapps49@gmail.com?subject=Support Request&body=Hello";
+    }
+
+    // --- FAQ DATA ---
+    const faqData = [
+        {q: "How can I save notes to a backup copy file?", a: "Go to Backup screen and tap 'Save backup to a file'."},
+        {q: "How can I load a backup copy file?", a: "Go to Backup screen and tap 'Load notes from a backup file'."},
+        {q: "I reset the phone to factory settings. How can I recover my notes?", a: "Use a backup copy file or Google device backup if you had one."},
+        {q: "What is a device (Google) backup?", a: "Automatic backup by your phone's system that includes app data."},
+        {q: "What is the cloud backup option?", a: "Backup to Google Drive using the app's dedicated folder."},
+        {q: "How can I check if notes were backed up with Google device backup?", a: "Check your phone's backup settings in Google settings."},
+        {q: "How can I restore notes from Google device backup copy?", a: "Restore from device backup in phone settings."},
+        {q: "Where are the notes stored?", a: "Locally on device and optionally in Google Drive / backup file."},
+        {q: "I changed phones. Where are my notes?", a: "Use backup file or Google device backup to restore."},
+        {q: "I lost my phone. How can I recover the notes?", a: "Use backup file if you saved one, or contact support."},
+        {q: "Can I move notes to an SD card?", a: "Notes are stored in app data. Use backup file to transfer."},
+        {q: "How can I synchronize notes between multiple devices?", a: "Use backup file to transfer between devices."},
+        {q: "I deleted a note. How can I restore it?", a: "Check Trash folder and restore."},
+        {q: "How can I copy a file between devices?", a: "Use backup file export/import."},
+        {q: "I saved a backup copy, where is the file?", a: "In Downloads folder or location you chose."},
+        {q: "How can I add a picture/photo?", a: "Paste image into note text area."},
+        {q: "I uninstalled the app. How can I recover my notes?", a: "If you had backup file or device backup, restore it."}
+    ];
+
+    function renderFAQ() {
+        const container = document.getElementById('faq-list');
+        container.innerHTML = '';
+        
+        faqData.forEach((item, index) => {
+            const qDiv = document.createElement('div');
+            qDiv.className = 'faq-question';
+            qDiv.innerHTML = `
+                <div style="flex: 1;">${item.q}</div>
+                <span class="faq-icon">+</span>
+            `;
+            
+            const answerDiv = document.createElement('div');
+            answerDiv.className = 'faq-answer';
+            answerDiv.innerHTML = item.a;
+            
+            qDiv.appendChild(answerDiv);
+            
+            qDiv.onclick = function() {
+                const isActive = qDiv.classList.contains('active');
+                
+                // Close all
+                document.querySelectorAll('.faq-question').forEach(el => {
+                    el.classList.remove('active');
+                });
+                
+                if (!isActive) {
+                    qDiv.classList.add('active');
+                }
+            };
+            
+            container.appendChild(qDiv);
+        });
+    }
+
+    // --- BACKUP LOGIC ---
+    function saveBackupToFile() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(notes));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", "notepad_backup_" + new Date().getTime() + ".json");
+        document.body.appendChild(downloadAnchorNode);
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+    }
+
+    function loadNotesFromFile() {
+        document.getElementById('file-input').click();
+    }
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (Array.isArray(imported)) {
+                    notes = imported;
+                    saveToStorage();
+                    renderNotes();
+                    alert("Notes loaded successfully.");
+                }
+            } catch (err) { alert("Invalid backup file."); }
+        };
+        reader.readAsText(file);
+    }
+
+    function backupToCloud() {
+        localStorage.setItem('cloud_mock_backup', JSON.stringify(notes));
+        alert("Notes backed up to cloud (Simulated).");
+    }
+
+    function restoreFromCloud() {
+        const cloudData = localStorage.getItem('cloud_mock_backup');
+        if(cloudData) {
+            notes = JSON.parse(cloudData);
+            saveToStorage();
+            renderNotes();
+            alert("Notes restored from cloud.");
+        } else {
+            alert("No cloud backup found.");
+        }
+    }
+
+    function grantDriveAccess() {
+        alert("Google Drive authorization simulated. Access granted.");
+    }
+
+    function toggleSystemBackup(checked) {
+        systemBackupEnabled = checked;
+        localStorage.setItem('systemBackupEnabled', checked);
+    }
+
+    function deleteCloudBackupData() {
+        showCustomConfirm("Permanently delete all cloud backup data?", function() {
+            localStorage.removeItem('cloud_mock_backup');
+            alert("Cloud backup data has been deleted.");
+        });
+    }
+
+    // --- CATEGORY LOGIC ---
+    function addCategory() {
+        let input = document.getElementById('new-cat-name');
+        let name = input.value.trim();
+        if(name) {
+            categories.push(name);
+            saveToStorage();
+            input.value = "";
+            renderCategories();
+        }
+    }
+
+    function renderCategories() {
+        const list = document.getElementById('category-list');
+        list.innerHTML = categories.map(cat => `<div class="cat-list-item">${cat}</div>`).join('');
+    }
+
+    // --- TRASH LOGIC ---
+    function renderTrash() {
+        const list = document.getElementById('trash-list');
+        if(trash.length === 0) {
+            list.innerHTML = '<div style="text-align:center; padding:50px; color:#999;">Trash is empty</div>';
+            return;
+        }
+        list.innerHTML = trash.map((n, i) => {
+            let displayTitle = n.title && n.title.trim() !== "" && n.title !== "Untitled" ? n.title : (n.text ? n.text.substring(0,20) + (n.text.length > 20 ? "..." : "") : "Untitled");
+            return `
+            <div class="note-card" style="cursor: default;">
+                <div style="flex: 1;">
+                    <b>${displayTitle}</b><br><small>${n.text ? n.text.substring(0,40) : ""}</small>
+                    <div style="font-size:10px; text-align:right; margin-top:5px; color:#666;">Last edit: ${n.date}</div>
+                </div>
+                <div style="display: flex; align-items: center;">
+                    <button class="trash-action-btn" onclick="restoreTrashItem(${i})">RESTORE</button>
+                    <button class="trash-action-btn delete" onclick="permanentDeleteTrashItem(${i})">DELETE</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function restoreTrashItem(index) {
+        notes.unshift(trash[index]);
+        trash.splice(index, 1);
+        saveToStorage();
+        renderTrash();
+    }
+
+    function permanentDeleteTrashItem(index) {
+        showCustomConfirm("Are you sure you want to delete permanently?", function() {
+            trash.splice(index, 1);
+            saveToStorage();
+            renderTrash();
+        });
+    }
+
+    // --- DRAWER LOGIC ---
+    function toggleDrawer(event) {
+        if(event) event.stopPropagation();
+        const drawer = document.getElementById('side-drawer');
+        const overlay = document.getElementById('drawer-overlay');
+        const isOpen = drawer.classList.contains('open');
+        
+        if(isOpen) {
+            drawer.classList.remove('open');
+            overlay.style.display = 'none';
+        } else {
+            drawer.classList.add('open');
+            overlay.style.display = 'block';
+        }
+    }
+
+    // --- SELECTION LOGIC ---
+    function toggleHomeMenu(event) {
+        event.stopPropagation();
+        let menu = document.getElementById('home-menu');
+        menu.style.display = (menu.style.display === 'flex') ? 'none' : 'flex';
+    }
+
+    function toggleSelectionMode() {
+        if (isSelectionMode) {
+            exitSelectionMode();
+        } else {
+            isSelectionMode = true;
+            document.getElementById('selection-bar').style.display = 'flex';
+            selectedIndices.clear();
+            updateSelectionUI();
+            renderNotes();
+        }
+    }
+
+    function enterSelectionMode(index) {
+        if (!isSelectionMode) {
+            isSelectionMode = true;
+            document.getElementById('selection-bar').style.display = 'flex';
+            selectedIndices.clear();
+            updateSelectionUI();
+        }
+        if (index !== undefined) toggleSelection(index);
+    }
+
+    function exitSelectionMode() {
+        isSelectionMode = false;
+        selectedIndices.clear();
+        document.getElementById('selection-bar').style.display = 'none';
+        renderNotes();
+    }
+
+    function toggleSelection(index) {
+        if (selectedIndices.has(index)) {
+            selectedIndices.delete(index);
+        } else {
+            selectedIndices.add(index);
+        }
+        
+        if (selectedIndices.size === 0) {
+            exitSelectionMode();
+        } else {
+            updateSelectionUI();
+            renderNotes();
+        }
+    }
+
+    function toggleSelectAll(e) {
+        if (e) e.stopPropagation();
+        if (selectedIndices.size === notes.length) {
+            selectedIndices.clear();
+        } else {
+            selectedIndices.clear();
+            notes.forEach((_, i) => selectedIndices.add(i));
+        }
+        updateSelectionUI();
+        renderNotes();
+    }
+
+    function updateSelectionUI() {
+        const countEl = document.getElementById('selection-count');
+        const allIcon = document.getElementById('select-all-icon');
+        if (!countEl || !allIcon) return;
+        
+        if (selectedIndices.size === 0) {
+            countEl.innerText = "Select items";
+            allIcon.className = "fa fa-square";
+        } else if (selectedIndices.size === notes.length) {
+            countEl.innerText = `${selectedIndices.size} selected`;
+            allIcon.className = "fa fa-check-square";
+        } else {
+            countEl.innerText = `${selectedIndices.size} selected`;
+            allIcon.className = "fa fa-minus-square";
+        }
+    }
+
+    function selectAllNotes() {
+        enterSelectionMode();
+        selectedIndices.clear();
+        notes.forEach((_, i) => selectedIndices.add(i));
+        updateSelectionUI();
+        document.getElementById('home-menu').style.display = 'none';
+        renderNotes();
+    }
+
+    function deleteSelected() {
+        const count = selectedIndices.size;
+        showCustomConfirm(`Move ${count} selected notes to Trash?`, function() {
+            let sortedIndices = Array.from(selectedIndices).sort((a, b) => b - a);
+            sortedIndices.forEach(idx => {
+                if(settings.move_to_trash) trash.unshift(notes[idx]);
+                notes.splice(idx, 1);
+            });
+            saveToStorage();
+            exitSelectionMode();
+        });
+    }
+
+    function exportSelected() {
+        let content = Array.from(selectedIndices)
+            .map(idx => `Title: ${notes[idx].title}\nContent: ${notes[idx].text}\n---`)
+            .join('\n\n');
+        const blob = new Blob([content], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `notes_export_${new Date().getTime()}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+        alert("Exported " + selectedIndices.size + " notes.");
+    }
+
+    // --- PRESS LOGIC (kept for long press selection) ---
+    let pressTimer;
+    let longPressDetected = false;
+
+    function startPress(index) {
+        longPressDetected = false;
+        pressTimer = window.setTimeout(() => {
+            longPressDetected = true;
+            if (!isSelectionMode) enterSelectionMode(index);
+        }, 600);
+    }
+
+    function cancelPress() {
+        clearTimeout(pressTimer);
+    }
+
+    // --- IMPROVED TOUCH HANDLERS FOR NOTES ---
+    function handleNoteTouchStart(e, index) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = Date.now();
+        isScrolling = false;
+        startPress(index);
+    }
+
+    function handleNoteTouchMove(e) {
+        const currentX = e.touches[0].clientX;
+        const currentY = e.touches[0].clientY;
+        const deltaX = Math.abs(currentX - touchStartX);
+        const deltaY = Math.abs(currentY - touchStartY);
+        
+        if (deltaX > 8 || deltaY > 8) {
+            isScrolling = true;
+            cancelPress();
+        }
+    }
+
+    function handleNoteTouchEnd(e, index) {
+        cancelPress();
+        
+        if (isScrolling || longPressDetected) {
+            isScrolling = false;
+            longPressDetected = false;
+            return;
+        }
+        
+        const touchEndX = e.changedTouches[0].clientX;
+        const touchEndY = e.changedTouches[0].clientY;
+        const deltaX = Math.abs(touchEndX - touchStartX);
+        const deltaY = Math.abs(touchEndY - touchStartY);
+        const duration = Date.now() - touchStartTime;
+        
+        if (deltaX <= 8 && deltaY <= 8 && duration < 200) {
+            if (isSelectionMode) {
+                toggleSelection(index);
+            } else {
+                openEditor(index);
+            }
+        }
+        
+        isScrolling = false;
+        longPressDetected = false;
+    }
+
+    // --- SORT LOGIC ---
+    function openSortModal(e) {
+        e.stopPropagation();
+        document.getElementById('sort-overlay').style.display = 'flex';
+    }
+
+    function closeSortModal() {
+        document.getElementById('sort-overlay').style.display = 'none';
+    }
+
+    function applySort() {
+        const rule = document.querySelector('input[name="sortRule"]:checked').value;
+        notes.sort((a, b) => {
+            switch(rule) {
+                case 'edit-new': return b.modifiedTime - a.modifiedTime;
+                case 'edit-old': return a.modifiedTime - b.modifiedTime;
+                case 'title-az': return a.title.localeCompare(b.title);
+                case 'title-za': return b.title.localeCompare(a.title);
+                case 'create-new': return b.createdTime - a.createdTime;
+                case 'create-old': return a.createdTime - a.createdTime;
+                default: return 0;
+            }
+        });
+        saveToStorage();
+        renderNotes();
+        closeSortModal();
+    }
+
+    // --- CORE FUNCTIONS ---
+    let autoSaveTimer = null;
+
+    function openEditor(index = -1) {
+        editingIndex = index;
+        hideAllPages();
+        document.getElementById('edit-page').style.display = 'block';
+        
+        const titleInput = document.getElementById('note-title');
+        const textInput = document.getElementById('note-text');
+        
+        if(index > -1) {
+            titleInput.value = notes[index].title === "Untitled" ? "" : notes[index].title;
+            textInput.value = notes[index].text;
+        } else {
+            titleInput.value = "";
+            textInput.value = "";
+        }
+        
+        hideAllOverlays();
+        setupAutoSave();
+    }
+
+    function setupAutoSave() {
+        const titleInput = document.getElementById('note-title');
+        const textInput = document.getElementById('note-text');
+        
+        if (autoSaveTimer) clearInterval(autoSaveTimer);
+        
+        function performAutoSave() {
+            if (!appSettings.saveAuto) return;
+            if (editingIndex === -1) return;
+            
+            let title = titleInput.value;
+            let text = textInput.value;
+            let now = new Date();
+            
+            if (title.trim() !== "" || text.trim() !== "") {
+                let noteObj = { 
+                    title: title.trim() === "" ? "Untitled" : title, 
+                    text: text, 
+                    date: now.toLocaleString(),
+                    modifiedTime: now.getTime(),
+                    createdTime: notes[editingIndex] ? notes[editingIndex].createdTime : now.getTime()
+                };
+                notes[editingIndex] = noteObj;
+                saveToStorage();
+            }
+        }
+        
+        if (appSettings.saveAuto) {
+            autoSaveTimer = setInterval(performAutoSave, 3000);
+        }
+        
+        titleInput.oninput = function() {};
+        textInput.oninput = function() {};
+    }
+
+    function saveNote() {
+        let title = document.getElementById('note-title').value;
+        let text = document.getElementById('note-text').value;
+        let now = new Date();
+        
+        if (title.trim() !== "" || text.trim() !== "") {
+            let noteObj = { 
+                title: title.trim() === "" ? "Untitled" : title, 
+                text: text, 
+                date: now.toLocaleString(),
+                modifiedTime: now.getTime()
+            };
+            
+            if(editingIndex > -1) {
+                noteObj.createdTime = notes[editingIndex].createdTime || now.getTime();
+                notes[editingIndex] = noteObj;
+            } else {
+                noteObj.createdTime = now.getTime();
+                notes.unshift(noteObj);
+                editingIndex = 0;
+            }
+            saveToStorage();
+            renderNotes();
+        }
+    }
+
+    function saveAndClose() {
+        saveNote();
+        
+        if (autoSaveTimer) {
+            clearInterval(autoSaveTimer);
+            autoSaveTimer = null;
+        }
+        
+        document.getElementById('edit-page').style.display = 'none';
+        editingIndex = -1;
+        hideAllOverlays();
+        openHome();
+    }
+
+    function getDisplayTitle(n) {
+        if (n.title && n.title.trim() !== "" && n.title !== "Untitled") {
+            return n.title;
+        }
+        if (n.text && n.text.trim() !== "") {
+            return n.text.substring(0, 20) + (n.text.length > 20 ? "..." : "");
+        }
+        return "";
+    }
+
+    function renderNotes() {
+        const list = document.getElementById('notes-list');
+        const searchTerm = document.getElementById('search-input').value.toLowerCase();
+        
+        list.innerHTML = notes.map((n, i) => {
+            const matches = (n.title || "").toLowerCase().includes(searchTerm) || (n.text || "").toLowerCase().includes(searchTerm);
+            if (!matches) return "";
+
+            const isSelected = selectedIndices.has(i);
+            
+            let checkboxHtml = '';
+            if (isSelectionMode) {
+                const iconClass = isSelected ? 'fa-check-square' : 'fa-square';
+                checkboxHtml = `<i class="fa ${iconClass} selection-checkbox" onclick="event.stopPropagation(); toggleSelection(${i});"></i>`;
+            }
+            
+            const displayTitle = getDisplayTitle(n);
+
+            return `
+            <div class="note-card ${isSelected ? 'selected' : ''}" 
+                ontouchstart="handleNoteTouchStart(event, ${i})"
+                ontouchmove="handleNoteTouchMove(event)"
+                ontouchend="handleNoteTouchEnd(event, ${i})"
+                ontouchcancel="cancelPress()"
+                onmousedown="startPress(${i})" 
+                onmouseup="cancelPress()"
+                onmouseleave="cancelPress()"
+                onclick="event.stopPropagation()">
+                
+                ${checkboxHtml}
+
+                <div style="flex: 1;">
+                    <b>${displayTitle}</b><br><small>${n.text ? n.text.substring(0,40) : ""}</small>
+                    <div style="font-size:10px; text-align:right; margin-top:5px; color:#666;">Last edit: ${n.date}</div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function toggleMenu(event) {
+        event.stopPropagation(); 
+        let menu = document.getElementById('menu-dropdown');
+        menu.style.display = (menu.style.display === 'flex') ? 'none' : 'flex';
+    }
+
+    function hideAllOverlays() {
+        document.getElementById('menu-dropdown').style.display = 'none';
+        document.getElementById('home-menu').style.display = 'none';
+        const drawer = document.getElementById('side-drawer');
+        if(drawer && drawer.classList.contains('open')) {
+            drawer.classList.remove('open');
+            document.getElementById('drawer-overlay').style.display = 'none';
+        }
+        closeSortModal();
+        closeRateModal();
+    }
+
+    function closeEditor() { 
+        saveAndClose(); 
+    }
+
+    function shareNote() {
+        let content = document.getElementById('note-title').value + "\n" + document.getElementById('note-text').value;
+        if(navigator.share) navigator.share({ text: content }); else alert("Sharing: \n" + content);
+        hideAllOverlays();
+    }
+
+    function showInfo() {
+        alert("Note Info:\nCharacters: " + document.getElementById('note-text').value.length);
+        hideAllOverlays();
+    }
+
+    function deleteNote() {
+        if(editingIndex > -1) {
+            showCustomConfirm("Delete this note?", function() {
+                if(settings.move_to_trash) {
+                    trash.unshift(notes[editingIndex]);
+                }
+                notes.splice(editingIndex, 1);
+                saveToStorage();
+                renderNotes();
+                document.getElementById('edit-page').style.display = 'none';
+                hideAllOverlays();
+                editingIndex = -1;
+            });
+        }
+    }
+
+    // PASSWORD SETTINGS FUNCTIONALITY
+    let pSettings = {
+        password: "",
+        email: "",
+        unlockTime: "Immediately",
+        showLockButton: false,
+        useBiometrics: false
+    };
+
+    function loadPSettings() {
+        const saved = localStorage.getItem('notepad_password_settings');
+        if (saved) pSettings = JSON.parse(saved);
+        applyPSettingsUI();
+    }
+
+    function applyPSettingsUI() {
+        const hasPassword = pSettings.password !== "";
+        document.getElementById('btn-remove-password').classList.toggle('disabled-item', !hasPassword);
+        document.getElementById('btn-unlock-time').classList.toggle('disabled-item', !hasPassword);
+        
+        document.getElementById('setting-lock-btn').checked = pSettings.showLockButton;
+        document.getElementById('setting-biometrics').checked = pSettings.useBiometrics;
+        
+        const unlockTimeSub = document.querySelector('#btn-unlock-time .settings-subtext');
+        if (hasPassword) {
+            unlockTimeSub.innerText = "Currently: " + pSettings.unlockTime + ". During this time the app won't ask for the password after unlocking the app";
+        } else {
+            unlockTimeSub.innerText = "During this time the app won't ask for the password after unlocking the app";
+        }
+    }
+
+    function savePSettings() {
+        localStorage.setItem('notepad_password_settings', JSON.stringify(pSettings));
+    }
+
+    function openPasswordSettings() {
+        hideAllPages();
+        document.getElementById('password-settings-page').style.display = 'block';
+        applyPSettingsUI();
+    }
+
+    function closePasswordSettings() {
+        document.getElementById('password-settings-page').style.display = 'none';
+        document.getElementById('settings-page').style.display = 'block';
+    }
+
+    function openSetPasswordModal() {
+        document.getElementById('password-modal-overlay').style.display = 'flex';
+        document.getElementById('input-new-password').value = "";
+        document.getElementById('input-repeat-password').value = "";
+        document.getElementById('input-recovery-email').value = pSettings.email;
+    }
+
+    function closeSetPasswordModal() {
+        document.getElementById('password-modal-overlay').style.display = 'none';
+    }
+
+    function savePasswordSettings() {
+        const p1 = document.getElementById('input-new-password').value;
+        const p2 = document.getElementById('input-repeat-password').value;
+        const email = document.getElementById('input-recovery-email').value;
+
+        if (p1 === "" && p2 === "") {
+            pSettings.password = "";
+            pSettings.email = "";
+            savePSettings();
+            applyPSettingsUI();
+            closeSetPasswordModal();
+            return;
+        }
+
+        if (p1 !== p2) {
+            alert("Passwords do not match!");
+            return;
+        }
+
+        pSettings.password = p1;
+        pSettings.email = email;
+        savePSettings();
+        applyPSettingsUI();
+        closeSetPasswordModal();
+    }
+
+    function removePassword() {
+        if (pSettings.password === "") return;
+        showCustomConfirm("Remove saved password?", function() {
+            pSettings.password = "";
+            savePSettings();
+            applyPSettingsUI();
+        });
+    }
+
+    function openUnlockTimeModal() {
+        if (pSettings.password === "") return;
+        document.getElementById('unlock-time-overlay').style.display = 'flex';
+        const radios = document.getElementsByName('unlockTimeOpt');
+        radios.forEach(r => {
+            if (r.value === pSettings.unlockTime) r.checked = true;
+        });
+    }
+
+    function closeUnlockTimeModal() {
+        document.getElementById('unlock-time-overlay').style.display = 'none';
+    }
+
+    function saveUnlockTime() {
+        const selected = document.querySelector('input[name="unlockTimeOpt"]:checked');
+        if (selected) {
+            pSettings.unlockTime = selected.value;
+            savePSettings();
+            applyPSettingsUI();
+        }
+        closeUnlockTimeModal();
+    }
+
+    function updatePasswordSetting(key, val) {
+        if (key === 'show_lock_btn') pSettings.showLockButton = val;
+        if (key === 'use_biometrics') pSettings.useBiometrics = val;
+        savePSettings();
+    }
+
+    document.getElementById('password-settings-trigger').onclick = function(e) {
+        e.stopPropagation();
+        openPasswordSettings();
+    };
+
+    // --- TURN OFF ADS LOGIC ---
+    let adsLoadingInterval = null;
+
+    function openTurnOffAds() {
+        hideAllPages();
+        const adsScreen = document.getElementById('turn-off-ads-page');
+        adsScreen.style.display = 'block';
+        adsScreen.style.opacity = '0';
+        setTimeout(() => {
+            adsScreen.style.transition = 'opacity 0.3s ease';
+            adsScreen.style.opacity = '1';
+        }, 10);
+        
+        const progressBar = document.getElementById('ads-progress-bar');
+        if (progressBar) progressBar.style.width = '0%';
+        
+        if (adsLoadingInterval) clearInterval(adsLoadingInterval);
+        
+        let progress = 0;
+        let direction = 1;
+        
+        adsLoadingInterval = setInterval(() => {
+            progress += 3 * direction;
+            if (progress >= 100) direction = -1;
+            else if (progress <= 0) direction = 1;
+            if (progressBar) progressBar.style.width = `${progress}%`;
+        }, 25);
+    }
+
+    function closeTurnOffAds() {
+        if (adsLoadingInterval) {
+            clearInterval(adsLoadingInterval);
+            adsLoadingInterval = null;
+        }
+        const adsScreen = document.getElementById('turn-off-ads-page');
+        if (adsScreen) {
+            adsScreen.style.transition = 'opacity 0.2s ease';
+            adsScreen.style.opacity = '0';
+            setTimeout(() => {
+                adsScreen.style.display = 'none';
+                openHome();
+            }, 200);
+        }
+    }
+
+    function watchVideoAd() {
+        const btn = document.querySelector('#turn-off-ads-page > div[onclick]');
+        if (btn) btn.style.opacity = '0.6';
+        setTimeout(() => {
+            alert("Video ad would play here (simulated). Ads blocked for 7 days.");
+            closeTurnOffAds();
+        }, 800);
+    }
+
+    // Initialize everything
+    function init() {
+        const adsDrawerItem = document.getElementById('turn-off-ads-drawer');
+        if (adsDrawerItem) {
+            adsDrawerItem.addEventListener('click', function(e) {
+                e.stopPropagation();
+                toggleDrawer(e);
+                setTimeout(() => {
+                    openTurnOffAds();
+                }, 280);
+            });
+        }
+        
+        const backBtn = document.getElementById('ads-back-btn');
+        if (backBtn) {
+            backBtn.addEventListener('click', function() {
+                closeTurnOffAds();
+            });
+        }
+        
+        applyTheme(localStorage.getItem('notepad_theme') || 'system');
+        loadPSettings();
+        loadAppSettings();
+        renderNotes();
+        
+        document.getElementById('edit-page').style.display = 'none';
+    }
+    
+    window.addEventListener('load', init);
+
+    // ============== NAVIGATION STACK FOR ANDROID BACK BUTTON ==============
+    let navStack = [];
+
+    function pushPage(pageId) {
+        if (pageId === 'edit-page') return;
+        navStack.push(pageId);
+        history.pushState({page: pageId}, null, '#' + pageId);
+    }
+
+    function handlePopState(e) {
+        if (document.getElementById('edit-page').style.display === 'block') {
+            saveAndClose();
+            return;
+        }
+        
+        if (navStack.length > 0) {
+            navStack.pop();
+            const prev = navStack[navStack.length - 1] || 'home-page';
+            
+            if (prev === 'home-page') openHome();
+            else if (prev === 'settings-page') openSettings();
+            else if (prev === 'backup-page') openBackup();
+            else if (prev === 'category-page') openCategories();
+            else if (prev === 'trash-page') openTrash();
+            else if (prev === 'privacy-page') openPrivacy();
+            else if (prev === 'help-page') openHelp();
+        } else {
+            openHome();
+        }
+    }
+
+    const originalOpenHome = openHome;
+    openHome = function() {
+        originalOpenHome();
+        if (navStack[navStack.length-1] !== 'home-page') pushPage('home-page');
+    };
+
+    const originalOpenSettings = openSettings;
+    openSettings = function() {
+        originalOpenSettings();
+        pushPage('settings-page');
+    };
+
+    const originalOpenBackup = openBackup;
+    openBackup = function() {
+        originalOpenBackup();
+        pushPage('backup-page');
+    };
+
+    const originalOpenCategories = openCategories;
+    openCategories = function() {
+        originalOpenCategories();
+        pushPage('category-page');
+    };
+
+    const originalOpenTrash = openTrash;
+    openTrash = function() {
+        originalOpenTrash();
+        pushPage('trash-page');
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    window.addEventListener('load', function() {
+        navStack = ['home-page'];
+        history.replaceState({page: 'home-page'}, null, '#home-page');
+    });
+</script>
+</body>
+</html>
